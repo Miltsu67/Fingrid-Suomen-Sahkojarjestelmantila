@@ -1,0 +1,16 @@
+<config>
+    <server>
+        <host>0.0.0.0</host>
+        <port>5001</port>
+    </server>
+
+    <api>
+        <spot_url>https://api.spot-hinta.fi/TodayAndDayForward</spot_url>
+    </api>
+
+    <app>
+        <cache_seconds>180</cache_seconds>
+        <timezone>UTC</timezone>
+        <html_file_name>htmlsivu.html</html_file_name>
+    </app>
+</config>

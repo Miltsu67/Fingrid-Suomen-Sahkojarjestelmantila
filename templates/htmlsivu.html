@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <title>Fingrid Sähköjärjestelmä</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/moment@2.29.1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-moment"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: #fcfcfc;
+            margin: 20px;
+            color: #333;
+        }
+        .main-wrapper {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .chart-container {
+            background: white;
+            padding: 10px;
+            height: 60vh;
+            width: 100%;
+            position: relative;
+        }
+        h1 { font-weight: 600; text-align: center; margin-bottom: 20px; }
+
+        /* STATUS GRID STYLES */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .status-box {
+            background: white;
+            padding: 15px;
+            border-radius: 4px;
+            border: 1px solid #eee;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 80px;
+        }
+        .status-title {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .status-value-row {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+        }
+        .status-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #222;
+        }
+        .status-unit {
+            font-size: 0.9rem;
+            color: #888;
+        }
+        .status-icon {
+            margin-top: 5px;
+            height: 20px;
+            width: 30px;
+            border-radius: 2px;
+        }
+
+        .icon-production { background-color: #333; }
+        .icon-nuclear { background-color: #dcc81c; }
+        .icon-wind { background-color: #4d9d88; }
+        .icon-solar { background-color: #ffef62; }
+        .icon-hydro { background-color: #84c8f7; }
+        .icon-chp_ind { background-color: #6d838f; }
+        .icon-chp_heat { background-color: #d5dde3; }
+        .icon-other { background-color: #e5b2bb; }
+        .icon-reserve { background-color: #d5121e; }
+        .icon-storage { background-color: #a15885; }
+        .icon-consumption { background-color: #000000; }
+        .icon-price { background-color: #e30613; }
+        .icon-forecast { background-color: #b1c0c9; }
+
+        .timestamp-display {
+            position: absolute;
+            top: 10px;
+            left: 50px;
+            background: rgba(255,255,255,0.9);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            pointer-events: none;
+            z-index: 10;
+            display: none;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="main-wrapper">
+        <h1>Suomen sähköjärjestelmän tila</h1>
+
+        <div class="chart-container">
+            <div id="chartTimestamp" class="timestamp-display"></div>
+            <canvas id="mainChart"></canvas>
+        </div>
+
+        <div class="status-grid">
+            <div class="status-box">
+                <div class="status-title">Tuotanto</div>
+                <div class="status-value-row"><span id="val-total-prod" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-production"></div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Ydinvoima</div>
+                <div class="status-value-row"><span id="val-nuclear" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-nuclear"></div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Yhteistuotanto (teollisuus)</div>
+                <div class="status-value-row"><span id="val-chp_ind" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-chp_ind"></div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Yhteistuotanto (kaukolämpö)</div>
+                <div class="status-value-row"><span id="val-chp_heat" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-chp_heat"></div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Muu tuotanto</div>
+                <div class="status-value-row"><span id="val-other" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-other"></div>
+            </div>
+
+            <div class="status-box">
+                <div class="status-title">Tehoreservi</div>
+                <div class="status-value-row"><span id="val-reserve" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-reserve"></div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Tuulivoima</div>
+                <div class="status-value-row"><span id="val-wind" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-wind"></div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Aurinkovoima</div>
+                <div class="status-value-row"><span id="val-solar" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-solar"></div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Vesivoima</div>
+                <div class="status-value-row"><span id="val-hydro" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-hydro"></div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Sähkövarastot</div>
+                <div class="status-value-row"><span id="val-storage" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-storage"></div>
+            </div>
+             <div class="status-box">
+                <div class="status-title">Kulutus</div>
+                <div class="status-value-row"><span id="val-consumption" class="status-value">-</span> <span class="status-unit">MW</span></div>
+                <div class="status-icon icon-consumption"></div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Hinta</div>
+                <div class="status-value-row"><span id="val-price" class="status-value">-</span> <span class="status-unit">€/MWh</span></div>
+                <div class="status-icon icon-price"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let chartInstance = null;
+        let defaultValues = {};
+
+        const setText = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+};
+
+        const fmtMW = (val) => {
+            if (val === null || val === undefined || Number.isNaN(val)) return '-';
+            return Math.round(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        };
+
+        const fmtPrice = (val) => {
+            if (val === null || val === undefined || Number.isNaN(val)) return '-';
+            // 2 desimaalia, pilkutus tuhansille
+            return (Math.round(val * 100) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        };
+
+        const updateDOM = (values) => {
+            for (const [key, val] of Object.entries(values)) {
+                if (key === "price") {
+                    setText(`val-${key}`, fmtPrice(val));
+                } else {
+                    setText(`val-${key}`, fmtMW(val));
+                }
+            }
+
+
+            if (values.consumption !== null && values.consumption !== undefined) {
+                setText('val-consumption_forecast', '-');
+            } else if (values.consumption_forecast) {
+                setText('val-consumption', '-');
+            }
+
+            if (values.total_prod > 0) {
+                setText('val-total-prod', fmtMW(values.total_prod));
+
+            } else if (values.production_forecast) {
+
+                setText('val-production_forecast', fmtMW(values.production_forecast));
+            }
+        };
+
+        async function loadChart() {
+            try {
+                const response = await fetch('/api/energy-data');
+                const rawDatasets = await response.json();
+
+                const ctx = document.getElementById('mainChart').getContext('2d');
+                if (chartInstance) chartInstance.destroy();
+
+                const now = new Date();
+
+                const getLatestValue = (ds) => {
+                  if (!ds || !ds.data || ds.data.length === 0) return null;
+
+                  const nowMs = Date.now();
+                  let best = null;
+                  let bestT = -Infinity;
+
+                  for (const pt of ds.data) {
+                    const t = new Date(pt.x).getTime();
+                    if (!Number.isFinite(t)) continue;
+
+                    if (t <= nowMs && t > bestT) {
+                      bestT = t;
+                      best = pt;
+                    }
+                  }
+
+                  // jos kaikki pisteet on tulevaisuudessa, otetaan lähin (pienin aika)
+                  if (!best) {
+                    best = ds.data.reduce((a, b) =>
+                      new Date(a.x) < new Date(b.x) ? a : b
+                    );
+                  }
+
+                  return (best && best.y !== undefined) ? best.y : null;
+                };
+
+
+                defaultValues = {};
+                let totalProd = 0;
+
+                rawDatasets.forEach(ds => {
+                    const val = getLatestValue(ds);
+                    defaultValues[ds.key] = val;
+
+                    if (ds.stack === 'production' && typeof val === 'number') {
+                        totalProd += val;
+                    }
+                });
+
+                defaultValues['total_prod'] = totalProd;
+                updateDOM(defaultValues);
+
+
+                chartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        datasets: rawDatasets.map(ds => ({
+                            ...ds,
+                            stepped: ds.stepped !== undefined ? ds.stepped :
+                             true,
+                            pointRadius: 0,
+                            pointHoverRadius: 0,
+                            borderWidth: ds.fill ? 0 : 2
+                        }))
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: false,
+                        interaction: {
+                            mode: 'index',
+                            intersect: false,
+                        },
+                        scales: {
+                            x: {
+                                type: 'time',
+                                time: { unit: 'hour', displayFormats: { hour: 'HH:mm' } },
+                                min: new Date().setHours(0,0,0,0),
+                                max: new Date().setHours(23,59,59,999),
+                                title: { display: true, text: 'Aika' },
+                                grid: { display: true, color: '#f0f0f0' }
+                            },
+                            y: {
+                                stacked: true,
+                                title: { display: true, text: 'Teho (MW)' },
+                                beginAtZero: true
+                            },
+                            y1: {
+                                position: 'right',
+                                stacked: false,
+                                min: 0,
+                                title: { display: true, text: 'Hinta (€/MWh)' },
+                                grid: { drawOnChartArea: false }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                enabled: false,
+                                external: function(context) {
+                                    const tooltipModel = context.tooltip;
+                                    const timestampEl = document.getElementById('chartTimestamp');
+
+                                    if (tooltipModel.opacity === 0) {
+                                        timestampEl.style.display = 'none';
+                                        updateDOM(defaultValues);
+                                        return;
+                                    }
+
+                                    const dataPoints = tooltipModel.dataPoints;
+                                    if (!dataPoints || dataPoints.length === 0) return;
+
+                                    const date = new Date(dataPoints[0].parsed.x);
+                                    timestampEl.innerText = moment(date).format('DD.MM.YYYY HH:mm');
+                                    timestampEl.style.display = 'block';
+                                    const position = context.chart.canvas.getBoundingClientRect();
+                                    timestampEl.style.left = position.left + window.pageXOffset + tooltipModel.caretX + 'px';
+                                    timestampEl.style.top = position.top + window.pageYOffset + tooltipModel.caretY - 40 + 'px';
+
+                                    let currentHoverValues = {};
+                                    let totalProd = 0;
+
+                                    dataPoints.forEach(dp => {
+                                        const dataset = rawDatasets[dp.datasetIndex];
+                                        const val = dp.parsed.y;
+                                        const key = dataset.key;
+                                        currentHoverValues[key] = val;
+                                        if (dataset.stack === 'production' && val) totalProd += val;
+                                    });
+                                    currentHoverValues['total_prod'] = totalProd;
+                                    updateDOM(currentHoverValues);
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error("Virhe:", error);
+            }
+        }
+
+        loadChart();
+        setInterval(() => loadChart(), 60000);
+    </script>
+</body>
+</html>

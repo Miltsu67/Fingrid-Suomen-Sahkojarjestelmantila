@@ -1,0 +1,9 @@
+.idea/
+build/
+dist/
+
+.env
+__pycache__/
+IdTestaus.py
+FingridSivuLuoja.exe
+FingridSivuLuoja.spec
